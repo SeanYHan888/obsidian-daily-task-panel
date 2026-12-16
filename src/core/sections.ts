@@ -85,16 +85,24 @@ export const sectionCounts = (sections: Sections | null): SectionCounts => ({
     : 0,
 })
 
+// A view-only partition. Preserve the established sort, including deadline
+// priority, within each list. Dated tasks elsewhere keep their full projection.
+export const projectLists = (groups: readonly ProjectGroup[]) => {
+  const now = groups.filter(g => g.project.status === 'now')
+  const others = groups.filter(g => g.project.status !== 'now')
+  const due = others.filter(g => g.urgency === 'arrived').length
+  return {now, others, due}
+}
+
 /**
  * Whether a project group renders folded (#24): a stored toggle wins, and
- * with none stored an unstarted project folds — a 12-part course is not 12
- * open task lists — while a started one opens. On the start day, then, a
- * project nobody has touched opens by itself.
+ * with none stored only current projects open. Expanding Other projects
+ * lets the user scan project names without expanding the entire backlog.
  */
 export const projectFolded = (
   collapsedProjects: Record<string, boolean>,
-  group: Pick<ProjectGroup, 'unstarted'> & {project: Pick<ProjectMeta, 'path'>},
-): boolean => collapsedProjects[group.project.path] ?? group.unstarted
+  group: Pick<ProjectGroup, 'unstarted'> & {project: Pick<ProjectMeta, 'path' | 'status'>},
+): boolean => collapsedProjects[group.project.path] ?? (group.unstarted || group.project.status !== 'now')
 
 export type WipBadge = {
   label: string

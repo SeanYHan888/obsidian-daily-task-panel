@@ -9,6 +9,7 @@
     title,
     key,
     count,
+    showCount = true,
     collapsed,
     danger = false,
     badge = null,
@@ -24,6 +25,7 @@
     title: string
     key: SectionKey
     count: number
+    showCount?: boolean
     collapsed: boolean
     danger?: boolean
     badge?: string | null
@@ -89,7 +91,7 @@
         use:icon={'chevron-right'}
       ></span>
       <span class="dtp-section-title">{title}</span>
-      {#if count > 0}
+      {#if showCount && count > 0}
         <span class="dtp-count" class:dtp-count-danger={danger}>
           {count}
         </span>

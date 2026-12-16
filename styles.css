@@ -262,6 +262,36 @@
 
 /* Project groups */
 
+.dtp-panel .dtp-other-projects {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: auto;
+  padding: 9px 15px;
+  border: 0;
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dtp-panel .dtp-other-projects:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.dtp-other-due {
+  margin-left: auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-error);
+}
+
 .dtp-project {
   margin: 6px 0 12px 10px;
 }

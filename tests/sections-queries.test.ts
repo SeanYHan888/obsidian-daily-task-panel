@@ -4,6 +4,7 @@ import {classifySections} from '../src/core/classify'
 import {locationKey} from '../src/core/hierarchy'
 import {
   projectFolded,
+  projectLists,
   pruneSelection,
   retirePlan,
   sectionCounts,
@@ -158,10 +159,10 @@ test('retiring confirms only while open tasks would leave the panel', () => {
 
 test('an unstarted project folds by default; a stored toggle wins either way (#24)', () => {
   const path = 'Projects/Active/part-2.md'
-  assert.isTrue(projectFolded({}, {project: {path}, unstarted: true}))
-  assert.isFalse(projectFolded({}, {project: {path}, unstarted: false}))
-  assert.isFalse(projectFolded({[path]: false}, {project: {path}, unstarted: true}), 'unfolded to peek stays open')
-  assert.isTrue(projectFolded({[path]: true}, {project: {path}, unstarted: false}))
+  assert.isTrue(projectFolded({}, {project: {path, status: 'now'}, unstarted: true}))
+  assert.isFalse(projectFolded({}, {project: {path, status: 'now'}, unstarted: false}))
+  assert.isFalse(projectFolded({[path]: false}, {project: {path, status: 'now'}, unstarted: true}), 'unfolded to peek stays open')
+  assert.isTrue(projectFolded({[path]: true}, {project: {path, status: 'now'}, unstarted: false}))
 })
 
 import {carryFoldToggle, foldToggles} from '../src/core/sections'
@@ -179,4 +180,27 @@ test('Fold all / Unfold all writes one explicit toggle per rendered project, kee
 test('a renamed project carries its fold toggle to the new path; a project without one carries nothing', () => {
   assert.deepEqual(carryFoldToggle({'p/a.md': true, 'p/b.md': false}, 'p/a.md', 'p/c.md'), {'p/b.md': false, 'p/c.md': true})
   assert.deepEqual(carryFoldToggle({'p/b.md': false}, 'p/a.md', 'p/c.md'), {'p/b.md': false})
+})
+
+test('only now leads, even when another project has an arrived deadline', () => {
+  const projects = (['later', 'now', 'next', 'now', null] as const).map((status, i) =>
+    project({path: `Projects/Active/${i}.md`, status, order: i, deadline: i === 2 ? CONFIG.today : null}),
+  )
+  const tasks = projects.map(p => task({filePath: p.path, due: CONFIG.today}))
+  const all = classifySections(tasks, projects, CONFIG)
+  const {now, others, due} = projectLists(all.projects)
+  assert.deepEqual(now.map(g => g.project), [projects[1], projects[3]])
+  assert.deepEqual(others.map(g => g.project), [projects[2], projects[0], projects[4]])
+  assert.equal(due, 1)
+  assert.lengthOf(all.today, 5)
+  assert.isTrue(others.every(g => projectFolded({}, g)))
+  assert.isFalse(projectFolded({[others[0].project.path]: false}, others[0]))
+  assert.deepEqual(projectLists(others), {now: [], others, due: 1})
+  assert.deepEqual(projectLists([]), {now: [], others: [], due: 0})
+})
+
+test('no deadline alerts in WIP mode, even for folded projects', () => {
+  const p = project({status: 'next', deadline: CONFIG.today})
+  const all = classifySections([task({filePath: p.path})], [p], {...CONFIG, pacingMode: 'wip'})
+  assert.equal(projectLists(all.projects).due, 0)
 })

@@ -100,6 +100,17 @@ describe('order commands', () => {
     ])
   })
 
+  it('never drags or writes across the now / other projects boundary', async () => {
+    const current = project('current', {status: 'now', order: 2})
+    const store = fakeProjectStore([a, current, c])
+    const mixed = [group(a), group(current), group(c)]
+    expect(await moveProject(store, mixed, current.path, 'up')).toBe(false)
+    expect(await placeProject(store, mixed, a.path, current.path)).toBe(false)
+    expect(store.writes).toEqual([])
+    expect(await moveProject(store, mixed, c.path, 'up')).toBe(true)
+    expect(store.writes.map(w => w.path)).toEqual([a.path])
+  })
+
   it('a move that changes nothing writes nothing', async () => {
     const store = fakeProjectStore([a, b, c])
     expect(await moveProject(store, shown, a.path, 'up')).toBe(false)

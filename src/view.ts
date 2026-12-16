@@ -31,6 +31,7 @@ export const VIEW_TYPE = 'daily-task-panel'
 type PanelHandle = {
   update: (data: PanelData) => void
   toggleSelectMode: () => void
+  showOtherProjects: (open: boolean) => void
   selectTask: (task: Task) => void
 }
 
@@ -336,6 +337,7 @@ export class PanelView extends ItemView {
         this.panel?.toggleSelectMode()
         break
       case 'fold-all':
+        this.panel?.showOtherProjects(!effect.folded)
         void this.plugin.updateUiState({
           collapsedProjects: foldToggles(
             this.lastSections?.projects ?? [],
@@ -390,7 +392,7 @@ export class PanelView extends ItemView {
 
   /**
    * Stored as an explicit toggle either way (#24): the default depends on
-   * the project (unstarted folds, started opens — core/sections
+   * the project (only now opens by default — core/sections
    * projectFolded), so an unfold has to be remembered, not just a fold.
    */
   private async setProjectCollapsed(path: string, collapsed: boolean): Promise<void> {
