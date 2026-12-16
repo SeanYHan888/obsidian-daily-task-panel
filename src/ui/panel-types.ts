@@ -9,6 +9,7 @@ export type PanelData = {
   /** Environment message keys (core/setup.ts); the panel renders them as copy. */
   setup: SetupMessageKey[]
   today: string
+  dailyPath: string
   wipLimit: number
   collapsed: Partial<Record<SectionKey, boolean>>
   /** Folded project groups, keyed by project note path. */
@@ -41,7 +42,7 @@ export type RowContext = {
 }
 
 /**
- * The seam between the panel and its shell: four verbs, each with a data
+ * The seam between the panel and its shell: UI callbacks, each with a data
  * argument. Buttons and chips speak the same MenuAction the menus emit;
  * which menu a surface wants is a request the grammar resolves
  * (core/menus menuFor); a drop carries either payload; a fold names its
@@ -52,5 +53,6 @@ export type PanelCallbacks = {
   act: (subject: Subject, action: MenuAction, ev?: MouseEvent) => void
   menu: (request: MenuRequest, ev: MouseEvent) => void
   drop: (payload: DropPayload, target: DropTarget, ev: DragEvent) => void
+  orderToday: (roots: Task[], from: number, slot: number) => void
   fold: (target: FoldTarget, folded: boolean) => void
 }

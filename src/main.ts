@@ -1,5 +1,6 @@
-import {Notice, Plugin, normalizePath} from 'obsidian'
+import {Notice, Plugin, normalizePath, requireApiVersion} from 'obsidian'
 
+import {readTodayOrder, type TodayOrder} from './core/today-order'
 import {createPorts} from './adapters/compose'
 import {pushEntry, takeEntry, undoNotice} from './core/journal'
 import {DEFAULT_SETTINGS, PanelSettingTab} from './settings'
@@ -10,8 +11,24 @@ import type {JournalEntry} from './core/journal'
 import type {Ports} from './core/ports'
 import type {PanelSettings} from './settings'
 
+const TODAY_ORDER = 'daily-task-panel:today-order:v1'
+
 export default class DailyTaskPanelPlugin extends Plugin {
   settings: PanelSettings = {...DEFAULT_SETTINGS}
+  todayOrder: TodayOrder | null = null
+
+  // Vault-scoped, device-local UI preference. Older Obsidian versions keep
+  // just the in-memory preference. Neither path touches data.json or notes.
+  setTodayOrder(order: TodayOrder): void {
+    this.todayOrder = order
+    try {
+      if (requireApiVersion('1.8.7')) this.app.saveLocalStorage(TODAY_ORDER, order)
+    } catch {
+      new Notice('Today order will last only until this plugin reloads.')
+    }
+    for (const view of this.views()) view.refresh()
+  }
+
   /** Session undo journal (ADR-0001): a log of edits, in memory only; core keeps its rules. */
   private journal: JournalEntry[] = []
   private portsCache: Ports | null = null
@@ -23,6 +40,13 @@ export default class DailyTaskPanelPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings()
+    try {
+      if (requireApiVersion('1.8.7')) {
+        this.todayOrder = readTodayOrder(this.app.loadLocalStorage(TODAY_ORDER))
+      }
+    } catch {
+      this.todayOrder = null
+    }
 
     this.registerView(VIEW_TYPE, leaf => new PanelView(leaf, this))
     this.addSettingTab(new PanelSettingTab(this.app, this))

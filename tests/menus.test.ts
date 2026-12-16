@@ -38,7 +38,7 @@ const task = (overrides: Partial<Task> = {}): Task => ({
 
 const titles = (spec: MenuItemSpec[]) =>
   spec.map(entry =>
-    entry.kind === 'item' ? entry.title : entry.kind === 'label' ? `[${entry.title}]` : '—',
+    entry.kind === 'separator' ? '—' : entry.title,
   )
 
 test('an undated daily task gets the four quick dates and the picker, nothing else', () => {
@@ -95,16 +95,16 @@ test('refiling acts appear only when every task lives in a project note', () => 
   const backlog = task({filePath: 'Projects/Active/colm-paper.md'})
   const all = titles(scheduleMenuSpec([backlog], CONFIG))
   assert.include(all, 'Move to project')
-  assert.include(all, 'Send back to To-do')
+  assert.include(all, 'Send to daily note')
 
   const mixed = titles(scheduleMenuSpec([backlog, task()], CONFIG))
   assert.notInclude(mixed, 'Move to project')
-  assert.notInclude(mixed, 'Send back to To-do')
+  assert.notInclude(mixed, 'Send to daily note')
 
   assert.notInclude(titles(scheduleMenuSpec([], CONFIG)), 'Move to project')
 })
 
-test('user-facing copy never says inbox (#13)', () => {
+test('sending a dated project task to the daily note does not promise to clear dates', () => {
   const backlog = task({filePath: 'Projects/Active/colm-paper.md', scheduled: '2026-08-24'})
   for (const title of titles(taskMenuSpec(backlog, CONFIG))) {
     assert.notMatch(title, /inbox/i)
@@ -141,14 +141,14 @@ test('clear deadline exists only once a deadline is set', () => {
   assert.include(titles(dated), 'Change deadline')
 })
 
-test('both menus open with the same jump and close with the destructive acts', () => {
+test('both menus keep the jump and close with the destructive acts', () => {
   const projectTitles = titles(projectMenuSpec(project(), HYBRID))
   assert.equal(projectTitles[0], 'Open note')
   assert.equal(projectTitles[1], 'Rename project')
   assert.deepEqual(projectTitles.slice(-2), ['Mark done & archive', 'Mark dropped & archive'])
 
   const taskTitles = titles(taskMenuSpec(task(), CONFIG))
-  assert.equal(taskTitles[0], 'Open note')
+  assert.include(taskTitles, 'Open note')
   assert.equal(taskTitles.at(-1), 'Cancel task')
 })
 
@@ -202,29 +202,43 @@ test('the due chip opens a menu that edits the due field only — no quick dates
   }
 })
 
-test('the row menu reads as two labelled date groups, Start then Due (#18, CONTEXT.md Menu order)', () => {
-  const undated = titles(taskMenuSpec(task(), CONFIG))
-  const start = undated.indexOf('[Start]')
-  assert.deepEqual(undated.slice(start, start + 8), [
-    '[Start]',
-    'Today',
-    'Tomorrow',
-    'Weekend',
-    'Next week',
-    'Set start date',
-    '[Due]',
-    'Set due date',
+const submenu = (spec: MenuItemSpec[], title: string): MenuItemSpec[] => {
+  const group = spec.find(e => e.kind === 'group' && e.title === title)
+  if (!group || group.kind !== 'group') throw Error('Missing group: ' + title)
+  return group.entries
+}
+
+test('only the two quick slots change; the same six actions follow for every editable task', () => {
+  const cases: [Partial<Task>, string, string][] = [
+    [{}, 'Do today', 'Move to project'],
+    [{scheduled: CONFIG.today}, 'Complete task', 'Tomorrow'],
+    [{due: CONFIG.today}, 'Complete task', 'Change due date'],
+    [{scheduled: CONFIG.today, due: '2026-08-23'}, 'Complete task', 'Change due date'],
+    [{scheduled: CONFIG.today, due: '2026-08-25'}, 'Complete task', 'Clear start'],
+    [{scheduled: '2026-08-20'}, 'Do today', 'Tomorrow'],
+    [{scheduled: '2026-08-25'}, 'Do today', 'Change start date'],
+    [{due: '2026-08-25'}, 'Do today', 'Change due date'],
+    [{due: '2026-09-01'}, 'Do today', 'Tomorrow'],
+  ]
+  for (const [fields, first, second] of cases) {
+    const row = taskMenuSpec(task(fields), CONFIG)
+    assert.deepEqual(titles(row), [first, second, '—', 'Schedule', 'Due date', '—',
+      'Open note', 'Edit text', 'More actions', '—', 'Cancel task'])
+    for (const entry of row) if (entry.kind === 'group') assert.isNotEmpty(entry.entries)
+  }
+})
+
+test('the date pages keep start and due separate and cover every distinct target', () => {
+  const row = taskMenuSpec(task({scheduled: CONFIG.today, due: '2026-09-05'}), CONFIG)
+  assert.deepEqual(titles(submenu(row, 'Due date')), ['Change due date', 'Clear due'])
+  assert.deepEqual(titles(submenu(row, 'Schedule')), [
+    'Today ✓', 'Tomorrow', 'Weekend', 'Next week', 'Change start date', 'Clear start',
   ])
-  assert.notInclude(undated, 'Clear due')
-
-  const dated = titles(taskMenuSpec(task({due: '2026-09-05'}), CONFIG))
-  assert.include(dated, 'Change due date')
-  assert.include(dated, 'Clear due')
-
-  // In a project note the refile group follows; the due items stay ahead of it.
-  const inProject = titles(taskMenuSpec(task({filePath: 'Projects/Active/Taxes.md'}), CONFIG))
-  assert.isBelow(inProject.indexOf('Set due date'), inProject.indexOf('Move to project'))
-  assert.equal(inProject[inProject.indexOf('Set due date') + 1], '—')
+  const future = taskMenuSpec(task({scheduled: '2026-09-08'}), CONFIG)
+  assert.includeMembers(titles(submenu(future, 'Schedule')), ['+1 day', '+1 week'])
+  assert.deepEqual(titles(submenu(future, 'Due date')), ['Set due date'])
+  const weekend = taskMenuSpec(task(), {...CONFIG, today: '2026-08-22'})
+  assert.notInclude(titles(submenu(weekend, 'Schedule')), 'Weekend')
 })
 
 test('bulk schedule menus never carry due items — one row, its own deadline (#18)', () => {
@@ -234,47 +248,28 @@ test('bulk schedule menus never carry due items — one row, its own deadline (#
   assert.notInclude(bulk, '[Start]')
 })
 
-test('every row can be moved to a project; only project rows can be sent back (#19)', () => {
-  const daily = titles(taskMenuSpec(task(), CONFIG))
-  assert.include(daily, 'Move to project')
-  assert.notInclude(daily, 'Send back to To-do')
-
-  const inProject = titles(taskMenuSpec(task({filePath: 'Projects/Active/Taxes.md'}), CONFIG))
-  assert.include(inProject, 'Move to project')
-  assert.include(inProject, 'Send back to To-do')
-
-  // Refile is its own group, between pacing and the destructive act.
-  assert.equal(daily[daily.indexOf('Move to project') - 1], '—')
-  assert.deepEqual(daily.slice(daily.indexOf('Move to project') + 1), ['—', 'Cancel task'])
+test('every row retains completion and filing; only project tasks can go to the daily note', () => {
+  for (const filePath of ['Daily Notes/Today.md', 'Projects/Active/Example.md']) {
+    for (const scheduled of [null, CONFIG.today, '2026-09-01']) {
+      const row = taskMenuSpec(task({filePath, scheduled}), CONFIG)
+      const actions = titles([...row, ...submenu(row, 'More actions')])
+      for (const name of ['Complete task', 'Move to project']) {
+        assert.lengthOf(actions.filter(s => s === name), 1)
+      }
+      assert.equal(actions.includes('Send to daily note'), filePath.startsWith('Projects/'))
+      assert.notInclude(actions, 'Select multiple')
+    }
+  }
 })
 
-test('Select multiple is a refile act beside Move to project, in selectable sections only, ✓ once selected', () => {
-  const plain = titles(taskMenuSpec(task(), CONFIG))
-  assert.notInclude(plain, 'Select multiple')
-
-  const t = titles(taskMenuSpec(task(), {...CONFIG, selectable: true}))
-  assert.equal(t[t.indexOf('Move to project') + 1], 'Select multiple')
-
-  const inProject = titles(taskMenuSpec(task({filePath: 'Projects/Active/Taxes.md'}), {...CONFIG, selectable: true}))
-  const from = inProject.indexOf('Move to project')
-  assert.deepEqual(inProject.slice(from, from + 3), ['Move to project', 'Select multiple', 'Send back to To-do'])
-
-  const selected = taskMenuSpec(task(), {...CONFIG, selectable: true, selected: true})
-  const entry = selected.find(e => e.kind === 'item' && e.action.type === 'select')
-  assert.ok(entry && entry.kind === 'item' && entry.title === 'Select multiple ✓' && entry.disabled)
-})
-
-test('the row menu opens with the jump and the words, then check-off, before the dates', () => {
-  const t = titles(taskMenuSpec(task(), CONFIG))
-  assert.deepEqual(t.slice(0, 5), ['Open note', 'Edit text', '—', 'Complete task', '—'])
-  assert.equal(t[5], '[Start]')
-})
-
-test('the row menu carries the relative pair inside the Start group for a task with a start', () => {
-  const t = titles(taskMenuSpec(task({scheduled: '2026-09-01'}), CONFIG))
-  assert.isAbove(t.indexOf('+1 week'), t.indexOf('[Start]'))
-  assert.isBelow(t.indexOf('+1 week'), t.indexOf('[Due]'))
-  assert.include(t, 'Clear start')
+test('More actions supports select mode and keeps selected rows checked and disabled', () => {
+  for (const selected of [true, false]) {
+    const row = taskMenuSpec(task(), {...CONFIG, selectable: true, selected})
+    const entry = submenu(row, 'More actions').find(e => e.kind === 'item' && e.action.type === 'select')
+    assert.ok(entry && entry.kind === 'item')
+    assert.equal(entry.disabled, selected)
+    assert.equal(entry.title, selected ? 'Select multiple ✓' : 'Select multiple')
+  }
 })
 
 test('the ⏳ chip menu is unchanged by #19: refile still only for all-project selections', () => {

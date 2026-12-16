@@ -47,7 +47,7 @@ test('nothing stored reads as no settings', () => {
   assert.deepEqual(migrateSettings('corrupt'), {})
 })
 
-test('a collapse toggle stored for the retired Inbox section is dropped', () => {
-  const migrated = migrateSettings({collapsed: {inbox: true, upcoming: false}})
-  assert.deepEqual(migrated.collapsed, {upcoming: false})
+test('the Inbox fold survives reload independently of Today', () => {
+  const migrated = migrateSettings({collapsed: {inbox: false, today: true, upcoming: false}})
+  assert.deepEqual(migrated.collapsed, {inbox: false, today: true, upcoming: false})
 })

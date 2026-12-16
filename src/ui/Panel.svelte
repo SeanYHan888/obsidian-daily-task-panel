@@ -3,6 +3,7 @@
 
   import Section from './Section.svelte'
   import TaskRow from './TaskRow.svelte'
+  import TodayList from './TodayList.svelte'
   import {stillInside} from './dnd'
   import {icon} from './icon'
   import {dropIntent} from '../core/drop'
@@ -13,6 +14,7 @@
   import {chipLabel} from '../core/schedule'
   import {
     projectFolded,
+    projectLists,
     pruneSelection,
     sectionAffordances,
     sectionCounts,
@@ -21,7 +23,7 @@
   } from '../core/sections'
 
   import type {DropTarget} from '../core/drop'
-  import type {SectionKey, Task} from '../core/types'
+  import type {ProjectGroup, SectionKey, Task} from '../core/types'
   import type {PanelCallbacks, PanelData, RowContext} from './panel-types'
 
   let {callbacks}: {callbacks: PanelCallbacks} = $props()
@@ -32,6 +34,7 @@
     sections: null,
     setup: [],
     today: '',
+    dailyPath: '',
     wipLimit: 3,
     collapsed: {},
     collapsedProjects: {},
@@ -40,6 +43,10 @@
     pacingMode: 'hybrid',
   })
 
+  // This disclosure belongs to the current panel session, never a note.
+  let othersOpen = $state(false)
+  export const showOtherProjects = (open: boolean) => { othersOpen = open }
+  const lists = $derived(projectLists(data.sections?.projects ?? []))
   let selecting = $state(false)
   let selectedKeys: ReadonlySet<string> = $state(new Set())
   /** Sidebar width, for the select bar's narrow-panel overflow. */
@@ -62,7 +69,7 @@
 
   // Drag-to-reorder (#21): the movable band is core's one definition (#22) —
   // the Backlogs as displayed minus arrived deadlines and unstarted projects.
-  const movableProjects = $derived(movableBand(data.sections?.projects ?? []))
+  const movableProjects = $derived(movableBand(data.sections?.projects ?? [], dragProject ?? undefined))
   const reorderValid = (targetPath: string): boolean =>
     dragProject != null && canPlace(movableProjects, dragProject, targetPath)
   /** Where the dragged header would land relative to the target: core's rule (placementEdge), the one placeWrites obeys. */
@@ -83,7 +90,7 @@
 
   const selectedTasks = $derived(selectionTasks(data.sections, selectedKeys))
 
-  /** One select mode for the whole panel — either header's menu drives it. */
+  /** One select mode for the whole panel — any selectable header drives it. */
   const toggleSelecting = () => {
     selecting = !selecting
     if (!selecting) selectedKeys = new Set()
@@ -151,10 +158,10 @@
 
   // Empty states teach (#6): each says what would appear and how to get it
   // there, in the glossary's vocabulary — never four identical silences.
-  const todoEmpty = $derived(
+  const inboxEmpty = $derived(
     data.setup.includes('daily-notes-unconfigured')
-      ? 'Nothing to do yet. Turn on the core Daily Notes plugin to capture straight into To-do, or schedule any task for today.'
-      : "Nothing to do — capture in today's note or pull from a project",
+      ? 'Configure Daily Notes to capture tasks here.'
+      : `No captures. Add an undated task under “${data.layout.inboxHeading}” in a daily note.`,
   )
   const projectsEmpty = $derived(
     data.setup.includes('projects-folder-missing')
@@ -174,32 +181,42 @@
     </div>
   {:else if data.sections}
     <Section
-      title="To-do"
+      title="Today"
       key="today"
-      count={counts.today + counts.inbox}
+      count={counts.today}
       collapsed={data.collapsed.today ?? false}
-      emptyText={todoEmpty}
+      emptyText="Nothing planned for today. Schedule a task from Inbox or Projects."
       onMenu={ev => callbacks.menu({kind: 'section', key: 'today', selecting}, ev)}
       onCollapse={foldSection}
       dragActive={dropValid({kind: 'section', key: 'today'})}
       onDropTask={dropHandler('today')}
     >
-      {#each data.sections.today as task (locationKey(task.filePath, task.line))}
-        <TaskRow
-          {task}
-          {ctx}
-          selectMode={selecting}
-          {selectedKeys}
-          onToggleSelect={selectToggle('today')}
-        />
-      {/each}
+      <TodayList
+        tasks={data.sections.today}
+        dailyPath={data.dailyPath}
+        {ctx}
+        {selecting}
+        {selectedKeys}
+        onToggleSelect={selectToggle('today')}
+      />
+    </Section>
+
+    <Section
+      title="Inbox"
+      key="inbox"
+      count={counts.inbox}
+      collapsed={data.collapsed.inbox ?? true}
+      emptyText={inboxEmpty}
+      onMenu={ev => callbacks.menu({kind: 'section', key: 'inbox', selecting}, ev)}
+      onCollapse={foldSection}
+    >
       {#each data.sections.inbox as task (locationKey(task.filePath, task.line))}
         <TaskRow
           {task}
           {ctx}
           selectMode={selecting}
           {selectedKeys}
-          onToggleSelect={selectToggle('today')}
+          onToggleSelect={selectToggle('inbox')}
         />
       {/each}
     </Section>
@@ -238,15 +255,16 @@
       title="Projects"
       key="projects"
       count={counts.projects}
+      showCount={false}
       collapsed={data.collapsed.projects ?? false}
       emptyText={projectsEmpty}
-      badge={wip?.label ?? null}
+      badge={wip?.label ?? (counts.projects ? `now ${lists.now.length}` : null)}
       badgeDanger={wip?.danger ?? false}
       onMenu={ev => callbacks.menu({kind: 'section', key: 'projects', selecting}, ev)}
       menuWhenEmpty
       onCollapse={foldSection}
     >
-      {#each data.sections.projects as group (group.project.path)}
+      {#snippet projectRow(group: ProjectGroup)}
         {@const folded = projectFolded(data.collapsedProjects, group)}
         <div
           class="dtp-project"
@@ -329,7 +347,7 @@
                    pill section headers wear, so both header levels read alike
                    and the right edge stays dates-only. -->
               <span class="dtp-count">{countTaskTree(group.tasks)}</span>
-              {#if group.project.status}
+              {#if group.project.status && group.project.status !== 'now'}
                 <span class="dtp-status dtp-status-{group.project.status}">
                   {group.project.status}
                 </span>
@@ -391,7 +409,32 @@
             {/each}
           {/if}
         </div>
+      {/snippet}
+      {#each lists.now as group (group.project.path)}
+        {@render projectRow(group)}
+      {:else}
+        <div class="dtp-empty">No projects marked now</div>
       {/each}
+      {#if lists.others.length}
+        <button
+          class="dtp-other-projects"
+          aria-expanded={othersOpen}
+          onclick={() => showOtherProjects(!othersOpen)}
+        >
+          <span class="dtp-collapse-icon" class:dtp-collapsed={!othersOpen}
+            aria-hidden="true" use:icon={'chevron-right'}></span>
+          Other projects
+          <span class="dtp-count">{lists.others.length}</span>
+          {#if lists.due}
+            <span class="dtp-other-due">{lists.due} due</span>
+          {/if}
+        </button>
+        {#if othersOpen}
+          {#each lists.others as group (group.project.path)}
+            {@render projectRow(group)}
+          {/each}
+        {/if}
+      {/if}
     </Section>
 
     <!-- One bar for the one selection, wherever its rows live — it follows

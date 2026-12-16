@@ -1,4 +1,3 @@
-import {isInboxCapture} from './classify'
 import {isMachineManaged} from './machine-note'
 
 import type {SectionKey} from './types'
@@ -23,10 +22,6 @@ export type DropIntent =
 export type DropConfig = {
   /** The machine-managed note (see core/machine-note.ts), or '' when none. */
   machineNotePath: string
-  projectsFolder: string
-  /** Where inbox captures live — a capture's drop on To-do must be inert. */
-  dailyNotesFolder: string
-  inboxHeading: string
   /** ISO date injected by the caller — core never reads the clock. */
   today: string
 }
@@ -51,16 +46,12 @@ export const dropIntent = (
   }
 
   if (target.key === 'today') {
-    // A task already dated today lives in To-do — nothing to stamp.
+    // A task already dated today lives in Today — nothing to stamp.
     if (task.scheduled === config.today || task.due === config.today) return {kind: 'none'}
-    // An inbox capture also renders inside To-do: an accidental lift-and-drop
-    // in place must not silently stamp today. Scheduling a capture is a
-    // deliberate act — the chips and the menu — never a slip of the mouse.
-    if (isInboxCapture(task, config)) return {kind: 'none'}
     return {kind: 'schedule-today'}
   }
   if (target.key === 'upcoming') return {kind: 'ask-date'}
-  // The repair queue and the Backlogs catch nothing: clearing a date and
+  // Inbox, the repair queue and the Backlogs catch nothing: clearing a date and
   // sending back live in the menu.
   return {kind: 'none'}
 }

@@ -72,7 +72,7 @@ export const moveProject = (
   groups: readonly ProjectGroup[],
   path: string,
   direction: MoveDirection,
-): Promise<boolean> => applyOrder(store, moveWrites(movableProjects(groups), path, direction))
+): Promise<boolean> => applyOrder(store, moveWrites(movableProjects(groups, path), path, direction))
 
 /** A header dropped on another (#21): take its slot, by the same writer as the menu moves. */
 export const placeProject = (
@@ -80,7 +80,7 @@ export const placeProject = (
   groups: readonly ProjectGroup[],
   path: string,
   targetPath: string,
-): Promise<boolean> => applyOrder(store, placeWrites(movableProjects(groups), path, targetPath))
+): Promise<boolean> => applyOrder(store, placeWrites(movableProjects(groups, path), path, targetPath))
 
 /**
  * Organize by status (#20): renumber every active project now → next →

@@ -123,7 +123,7 @@ const SETTINGS: SettingSpec[] = [
     kind: 'text',
     key: 'inboxHeading',
     name: 'Inbox heading',
-    desc: "Only tasks under this daily-note heading count as capture; they appear at the tail of the panel's To-do section. Plain text match — any language works.",
+    desc: "Only tasks under this daily-note heading count as capture; undated captures appear in Inbox. Plain text match — any language works.",
     placeholder: DEFAULT_SETTINGS.inboxHeading,
     aliases: ['capture', 'triage'],
   },

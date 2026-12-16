@@ -9,6 +9,7 @@
     title,
     key,
     count,
+    showCount = true,
     collapsed,
     danger = false,
     badge = null,
@@ -24,6 +25,7 @@
     title: string
     key: SectionKey
     count: number
+    showCount?: boolean
     collapsed: boolean
     danger?: boolean
     badge?: string | null
@@ -49,6 +51,7 @@
      anywhere over the section means the same thing. -->
 <section
   class="dtp-section"
+  data-section={key}
   class:dtp-drop-ready={droppable}
   class:dtp-drop-over={droppable && dragOver}
   role={droppable ? 'region' : undefined}
@@ -88,7 +91,7 @@
         use:icon={'chevron-right'}
       ></span>
       <span class="dtp-section-title">{title}</span>
-      {#if count > 0}
+      {#if showCount && count > 0}
         <span class="dtp-count" class:dtp-count-danger={danger}>
           {count}
         </span>

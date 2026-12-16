@@ -199,7 +199,7 @@ describe('the project picker’s create row', () => {
 })
 
 describe('drops', () => {
-  it('a drop on To-do stamps the projection’s today, through the same act as the menu', async () => {
+  it('a drop on Today stamps the projection’s today, through the same act as the menu', async () => {
     const t = task('later', {scheduled: '2026-10-01', heading: null})
     const {ctx, ports} = context({today: '2026-09-27'})
     await performDrop(ctx, t, {kind: 'section', key: 'today'})
@@ -281,6 +281,7 @@ describe('project acts', () => {
 describe('section acts', () => {
   it('which header carries which acts is stated once', () => {
     expect(sectionAffordances('today')).toEqual({selectable: true, repairable: false, organizable: false, droppable: true})
+    expect(sectionAffordances('inbox')).toEqual({selectable: true, repairable: false, organizable: false, droppable: false})
     expect(sectionAffordances('slipped')).toEqual({selectable: false, repairable: true, organizable: false, droppable: false})
     expect(sectionAffordances('upcoming')).toEqual({selectable: false, repairable: false, organizable: false, droppable: true})
     expect(sectionAffordances('projects')).toEqual({selectable: true, repairable: false, organizable: true, droppable: false})

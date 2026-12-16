@@ -36,7 +36,7 @@ const classify = (
 
 const descriptions = (tasks: Task[]) => tasks.map(t => t.description)
 
-test('undated managed reminders share the To-do inbox tail with daily captures', () => {
+test('undated managed reminders share Inbox with daily captures', () => {
   const reminder = task({
     description: 'Call the repair shop',
     filePath: CONFIG.machineNotePath,

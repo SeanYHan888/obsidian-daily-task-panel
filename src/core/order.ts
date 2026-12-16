@@ -49,8 +49,14 @@ export const compareUnstarted = (a: ProjectMeta, b: ProjectMeta, pacingMode: Pac
  * neither lifts, lands, nor moves. Menu gating and the drag list both read
  * this one definition.
  */
-export const movableProjects = (groups: readonly ProjectGroup[]): ProjectMeta[] =>
-  groups.filter(g => g.urgency !== 'arrived' && !g.unstarted).map(g => g.project)
+export const movableProjects = (groups: readonly ProjectGroup[], within?: string): ProjectMeta[] => {
+  // An explicit reorder must never re-rank projects in the other list.
+  const source = within == null ? null : groups.find(g => g.project.path === within)
+  return groups
+    .filter(g => g.urgency !== 'arrived' && !g.unstarted)
+    .filter(g => !source || (g.project.status === 'now') === (source.project.status === 'now'))
+    .map(g => g.project)
+}
 
 /**
  * Which moves can change anything for one project (#20): up/top need a
@@ -62,7 +68,7 @@ export const canMove = (
   groups: readonly ProjectGroup[],
   path: string,
 ): {up: boolean; down: boolean} => {
-  const band = movableProjects(groups)
+  const band = movableProjects(groups, path)
   const at = band.findIndex(p => p.path === path)
   return {up: at > 0, down: at !== -1 && at < band.length - 1}
 }
