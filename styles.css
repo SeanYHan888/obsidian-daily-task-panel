@@ -91,6 +91,17 @@
   font-weight: 500;
 }
 
+/* Today's commitments lead the panel, even in a narrow sidebar. */
+.dtp-section[data-section="today"] .dtp-section-title {
+  color: var(--text-normal);
+}
+
+.dtp-section[data-section="today"] .dtp-count {
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
 .dtp-count-danger {
   background: rgba(var(--color-red-rgb), 0.15);
   color: var(--color-red);
@@ -707,4 +718,113 @@
 
 .is-mobile .dtp-panel .dtp-quick-action {
   opacity: 0.7;
+}
+
+/* One leading task. The first row gets the accent, never a second copy. */
+.dtp-today-entry {
+  position: relative;
+  margin: 0 6px 8px;
+  --dtp-grip-space: 0px;
+}
+
+.dtp-today-entry.dtp-orderable {
+  --dtp-grip-space: 21px;
+}
+
+.dtp-today-entry > .dtp-item {
+  margin: 0;
+  padding: 8px 10px 8px calc(10px + var(--dtp-grip-space));
+}
+
+.dtp-today-entry > .dtp-item > .dtp-row {
+  align-items: center;
+}
+
+.dtp-panel .dtp-today-entry > .dtp-item > .dtp-row > .dtp-text {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  line-height: 1.35;
+}
+
+.dtp-today-entry .dtp-source {
+  max-width: 100%;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.dtp-today-entry.dtp-focus > .dtp-item {
+  padding-block: 14px;
+  box-shadow: inset 3px 0 var(--interactive-accent);
+  background: var(--background-primary-alt);
+  background: color-mix(in srgb, var(--interactive-accent) 13%, var(--background-primary));
+}
+
+.dtp-today-entry.dtp-focus > .dtp-item:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-primary));
+}
+
+.dtp-focus > .dtp-item > .dtp-row .dtp-desc {
+  font-size: 1.06em;
+  font-weight: 600;
+}
+
+.dtp-focus > .dtp-item > .dtp-row > .dtp-check {
+  border-color: var(--text-accent);
+}
+
+.dtp-focus-label {
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 3px;
+}
+
+.dtp-grip {
+  position: absolute;
+  top: 0;
+  left: 3px;
+  width: calc(var(--dtp-grip-space) + 6px);
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  color: var(--text-faint);
+  --icon-size: 16px;
+}
+
+.dtp-grip:hover, .dtp-grip:focus-visible {
+  color: var(--text-accent);
+  background: var(--background-modifier-hover);
+}
+
+.dtp-grip:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.dtp-lifted > .dtp-item { opacity: 0.55; }
+.dtp-lifted .dtp-grip { cursor: grabbing; }
+
+.dtp-insert-before::before, .dtp-insert-after::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--interactive-accent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.dtp-insert-before::before { top: -5px; }
+.dtp-insert-after::after { bottom: -5px; }
+
+.is-mobile .dtp-today-entry.dtp-orderable {
+  --dtp-grip-space: 34px;
 }

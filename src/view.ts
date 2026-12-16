@@ -3,11 +3,13 @@ import {mount, unmount} from 'svelte'
 
 import Panel from './ui/Panel.svelte'
 import {obsidianPrompter} from './ui/prompts'
+import {todayDailyNotePath} from './adapters/layout'
 import {gatherSetupFacts} from './adapters/compose'
 import {performAction, performDrop} from './core/actions'
 import {classifySections} from './core/classify'
 import {EMPTY_LAYOUT} from './core/layout'
 import {menuFor} from './core/menus'
+import {moveToday, orderToday, type TodayOrder} from './core/today-order'
 import {placeProject} from './core/project-commands'
 import {carryFoldToggle, foldToggles} from './core/sections'
 import {setupState} from './core/setup'
@@ -39,6 +41,8 @@ type PanelHandle = {
  */
 export type PanelServices = {
   readonly settings: PanelSettings
+  readonly todayOrder: TodayOrder | null
+  setTodayOrder(order: TodayOrder): void
   /** The plugin's object graph, one per plugin (ADR-0004). */
   readonly ports: Ports
   /** A setting the projection depends on: saved, then every view reprojects. */
@@ -111,7 +115,7 @@ export class PanelView extends ItemView {
 
   async onOpen(): Promise<void> {
     this.contentEl.empty()
-    // The four verbs of the panel seam (ui/panel-types.ts): act, menu, drop, fold.
+    // Reordering Today only changes the local projection. It is not a task edit.
     const callbacks: PanelCallbacks = {
       act: (subject, action, ev) => void this.perform(subject, action, ev),
       menu: (request, ev) => this.showMenu(request, ev),
@@ -120,6 +124,11 @@ export class PanelView extends ItemView {
         // A header landing on a header is a reorder, never a task move.
         else if (target.kind === 'project')
           void placeProject(this.ports.projects, this.lastSections?.projects ?? [], payload.path, target.path)
+      },
+      orderToday: (roots, from, slot) => {
+        if (roots !== this.lastSections?.today || localToday() !== this.lastToday) return
+        const next = moveToday(roots, this.lastToday, from, slot)
+        if (next) this.plugin.setTodayOrder(next)
       },
       fold: (target, folded) =>
         target.kind === 'section'
@@ -187,6 +196,7 @@ export class PanelView extends ItemView {
     this.lastLayout = layout
     const base = {
       today,
+      dailyPath: todayDailyNotePath(layout, today),
       setup,
       wipLimit: settings.wipLimit,
       collapsed: settings.collapsed,
@@ -209,6 +219,7 @@ export class PanelView extends ItemView {
       pressWindow: settings.pressWindow,
     })
 
+    sections.today = orderToday(sections.today, today, this.plugin.todayOrder)
     this.lastSections = sections
     this.show({sections, ...base})
   }
@@ -261,12 +272,33 @@ export class PanelView extends ItemView {
     this.runMenu(spec, ev, subject)
   }
 
-  private runMenu(spec: MenuItemSpec[], ev: MouseEvent, subject: Subject): void {
+  private runMenu(
+    spec: MenuItemSpec[],
+    ev: MouseEvent,
+    subject: Subject,
+    parent?: MenuItemSpec[],
+  ): void {
     const menu = new Menu()
+    // The public Menu API supports a new page on both desktop and touch.
+    // Reopen after the current click closes its menu, keeping the original row.
+    const page = (entries: MenuItemSpec[], previous?: MenuItemSpec[]) => {
+      menu.hide()
+      this.containerEl.win.setTimeout(() => {
+        if (this.containerEl.isConnected) this.runMenu(entries, ev, subject, previous)
+      }, 0)
+    }
+    if (parent || spec.some(entry => entry.kind === 'group')) menu.setUseNativeMenu(false)
+    if (parent) {
+      menu.addItem(item => item.setTitle('Back').setIcon('arrow-left').onClick(() => page(parent)))
+      menu.addSeparator()
+    }
     for (const entry of spec) {
       if (entry.kind === 'separator') menu.addSeparator()
-      else if (entry.kind === 'label') menu.addItem(item => item.setTitle(entry.title).setIsLabel(true))
-      else {
+      else if (entry.kind === 'group') {
+        menu.addItem(item =>
+          item.setTitle(entry.title + '  ›').setIcon(entry.icon).onClick(() => page(entry.entries, spec)),
+        )
+      } else {
         menu.addItem(item =>
           item
             .setTitle(entry.title)

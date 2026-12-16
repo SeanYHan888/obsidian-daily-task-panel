@@ -6,9 +6,6 @@ import type {DropConfig} from '../src/core/drop'
 
 const CONFIG: DropConfig = {
   machineNotePath: 'Indexes/System/Apple Sync.md',
-  projectsFolder: 'Projects/Active',
-  dailyNotesFolder: 'Daily Notes',
-  inboxHeading: 'Inbox',
   today: '2026-08-22',
 }
 
@@ -29,21 +26,28 @@ const projectTask = () => ({
   heading: 'Tasks',
 })
 
-test('a dated task dropped on To-do means stamp ⏳ today', () => {
+test('a dated task dropped on Today means stamp ⏳ today', () => {
   assert.deepEqual(
     dropIntent(dailyTask({scheduled: '2026-08-25'}), {kind: 'section', key: 'today'}, CONFIG),
     {kind: 'schedule-today'},
   )
 })
 
-test('an inbox capture dropped on To-do is inert — it already renders there', () => {
+test('dragging an Inbox capture into Today schedules it', () => {
   assert.deepEqual(
     dropIntent(dailyTask(), {kind: 'section', key: 'today'}, CONFIG),
+    {kind: 'schedule-today'},
+  )
+})
+
+test('dropping onto Inbox never silently clears a date', () => {
+  assert.deepEqual(
+    dropIntent(dailyTask({scheduled: CONFIG.today}), {kind: 'section', key: 'inbox'}, CONFIG),
     {kind: 'none'},
   )
 })
 
-test('a task already dated today has nothing to gain from the To-do drop', () => {
+test('a task already dated today has nothing to gain from the Today drop', () => {
   assert.deepEqual(
     dropIntent(dailyTask({scheduled: '2026-08-22'}), {kind: 'section', key: 'today'}, CONFIG),
     {kind: 'none'},

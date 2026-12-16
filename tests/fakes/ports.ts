@@ -65,7 +65,7 @@ export const fakeEditor = (): FakeEditor => {
     sendBackToInbox: (tasks, today) => {
       editor.calls.push({op: 'sendBackToInbox', tasks: tasks.map(t => t.description), args: [today]})
       return Promise.resolve({
-        entry: entry('sent back to To-do', tasks),
+        entry: entry('sent to the daily note', tasks),
         moved: tasks.length,
         duplicated: 0,
         skipped: 0,

@@ -162,7 +162,7 @@ export const sendTasksBackToInbox = (
     todayDailyNotePath(layout, today),
     layout.inboxHeading,
     false,
-    n => `sent ${plural(n)} back to To-do`,
+    n => `sent ${plural(n)} to the daily note`,
   )
 
 /**

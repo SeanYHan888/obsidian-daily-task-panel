@@ -2,7 +2,7 @@ import {inFolder} from './classify'
 import {isMachineManaged} from './machine-note'
 import {canMove} from './order'
 import {sectionAffordances} from './sections'
-import {postponeAnchor, resolveQuickDate} from './schedule'
+import {postponeAnchor, resolveQuickDate, resolveRelativeDate} from './schedule'
 
 import type {MachineNoteConfig} from './machine-note'
 import type {QuickDate, RelativeDate} from './schedule'
@@ -15,13 +15,8 @@ import type {PacingMode, ProjectGroup, ProjectMeta, ProjectStatus, SectionKey, S
  * the chosen action. The policy (when Remove date appears, when a project can
  * be refiled) is testable here without a DOM.
  *
- * Both builders are instances of the one panel grammar (CONTEXT.md): navigate,
- * then capture/commit, then pacing, then refile, then destructive — separators
- * only between non-empty sections, first item always the jump ("Open note"),
- * destructive acts always last, and any item naming a state the thing is
- * already in marked "✓" and disabled. A row's pacing section is the two
- * labelled groups, Start and Due — the one place structure beyond separators
- * is shown, because "date" alone once named both fields.
+ * Editable rows have two contextual shortcuts and six stable entries.
+ * Date chips, bulk actions and project menus retain their own grammar.
  */
 
 export type MenuAction =
@@ -57,8 +52,10 @@ export type MenuAction =
 export type MenuItemSpec =
   | {kind: 'item'; title: string; icon: string; action: MenuAction; disabled?: boolean}
   | {kind: 'separator'}
-  /** A non-clickable group header — the row menu's Start and Due. */
-  | {kind: 'label'; title: string}
+  | {kind: 'group'; title: string; icon: string; entries: MenuItemSpec[]}
+
+const group = (title: string, icon: string, entries: MenuItemSpec[]): MenuItemSpec =>
+  ({kind: 'group', title, icon, entries})
 
 const item = (
   title: string,
@@ -68,7 +65,6 @@ const item = (
 ): MenuItemSpec => ({kind: 'item', title, icon, action, disabled})
 
 const separator: MenuItemSpec = {kind: 'separator'}
-const label = (title: string): MenuItemSpec => ({kind: 'label', title})
 
 const QUICK_DATES: {kind: QuickDate; title: string; icon: string}[] = [
   {kind: 'today', title: 'Today', icon: 'sun'},
@@ -128,7 +124,7 @@ const planItems = (tasks: readonly Task[], config: ScheduleMenuConfig): MenuItem
 }
 
 const MOVE_TO_PROJECT = item('Move to project', 'folder-input', {type: 'move-to-project'})
-const SEND_BACK = item('Send back to To-do', 'inbox', {type: 'send-back'})
+const SEND_BACK = item('Send to daily note', 'inbox', {type: 'send-back'})
 const COMPLETE = item('Complete task', 'circle-check', {type: 'complete'})
 
 /**
@@ -143,32 +139,6 @@ const bulkRefileItems = (
   const fromProject =
     tasks.length > 0 && tasks.every(t => inFolder(t.filePath, config.projectsFolder))
   return fromProject ? [MOVE_TO_PROJECT, SEND_BACK] : []
-}
-
-/**
- * One row's refile group (#19): any row can be moved to a project — triage
- * from the daily note is one right-click away — then, in a selectable
- * section, "Select multiple": select more and act on them together, a refile
- * act rather than a mode switch (CONTEXT.md). A row already in a project
- * can also be sent back.
- */
-const rowRefileItems = (
-  task: Task,
-  config: ScheduleMenuConfig & SelectMenuConfig,
-): MenuItemSpec[] => {
-  const spec: MenuItemSpec[] = [MOVE_TO_PROJECT]
-  if (config.selectable) {
-    spec.push(
-      item(
-        config.selected ? 'Select multiple ✓' : 'Select multiple',
-        'copy-check',
-        {type: 'select'},
-        config.selected,
-      ),
-    )
-  }
-  if (inFolder(task.filePath, config.projectsFolder)) spec.push(SEND_BACK)
-  return spec
 }
 
 /**
@@ -191,46 +161,87 @@ export const dueMenuSpec = (task: Task): MenuItemSpec[] => {
 
 
 export type SelectMenuConfig = {
-  /** Whether the row's section has a select mode (To-do, Backlogs). */
+  /** Whether the row's section has a select mode (Today, Inbox, Backlogs). */
   selectable: boolean
   /** Already in the selection — its Select item is ✓ and disabled. */
   selected: boolean
 }
 
-/**
- * A task row's context menu: every hover affordance again, plus the jump —
- * hover doesn't exist on mobile, so the menu is the touch-parity surface.
- * Grammar: jump and the words · check-off · [Start] and [Due] · refile ·
- * destructive. A machine-managed row keeps the jump and check-off — the
- * one edit its note survives; every other line edit would be clobbered.
- */
+const DO_TODAY = item('Do today', 'sun', {type: 'schedule', kind: 'today'})
+const TOMORROW = item('Tomorrow', 'sunrise', {type: 'schedule', kind: 'tomorrow'})
+const CHANGE_DUE = item('Change due date', 'calendar-clock', {type: 'pick-due-date'})
+
+/** An arrived deadline wins over the start. Never offer a one-tap deferral for it. */
+const shortcuts = (task: Task, today: string): [MenuItemSpec, MenuItemSpec] => {
+  if (task.due != null && task.due <= today) return [COMPLETE, CHANGE_DUE]
+  if (task.scheduled == null && task.due == null) return [DO_TODAY, MOVE_TO_PROJECT]
+  const tomorrow = resolveQuickDate('tomorrow', today)
+  if (task.scheduled === today) {
+    // Withdrawing today's start leaves tomorrow's deadline in charge.
+    return [COMPLETE, task.due === tomorrow
+      ? item('Clear start', 'eraser', {type: 'remove-date'})
+      : TOMORROW]
+  }
+  if (task.due === tomorrow) return [DO_TODAY, CHANGE_DUE]
+  if (task.scheduled === tomorrow) {
+    return [DO_TODAY, item('Change start date', 'calendar', {type: 'pick-date'})]
+  }
+  return [DO_TODAY, TOMORROW]
+}
+
+/** Keep one entry for each distinct target, including on weekends.
+ * Only the row's Schedule page is condensed. Chip and selection menus stay intact. */
+const schedulePage = (task: Task, config: ScheduleMenuConfig): MenuItemSpec[] => {
+  const seen = new Set<string>()
+  const anchor = postponeAnchor(task, config.today)
+  return planItems([task], config).filter(entry => {
+    if (entry.kind !== 'item') return true
+    const action = entry.action
+    const date = action.type === 'schedule'
+      ? resolveQuickDate(action.kind, config.today)
+      : action.type === 'postpone' && anchor != null
+        ? resolveRelativeDate(action.kind, anchor)
+        : null
+    if (date == null) return true
+    if (seen.has(date)) return false
+    seen.add(date)
+    return true
+  })
+}
+
 export const taskMenuSpec = (
   task: Task,
   config: ScheduleMenuConfig & MachineNoteConfig & SelectMenuConfig,
 ): MenuItemSpec[] => {
   const open = item('Open note', 'file-text', {type: 'open-note'})
   if (isMachineManaged(task.filePath, config)) return [open, separator, COMPLETE]
+
+  const quick = shortcuts(task, config.today)
+  const more = [COMPLETE, MOVE_TO_PROJECT].filter(entry => !quick.includes(entry))
+  if (config.selectable) {
+    more.push(item(config.selected ? 'Select multiple ✓' : 'Select multiple',
+      'copy-check', {type: 'select'}, config.selected))
+  }
+  if (inFolder(task.filePath, config.projectsFolder)) more.push(SEND_BACK)
+
   return [
+    ...quick,
+    separator,
+    group('Schedule', 'calendar-days', schedulePage(task, config)),
+    group('Due date', 'calendar-clock', dueMenuSpec(task)),
+    separator,
     open,
     item('Edit text', 'pencil', {type: 'edit-text'}),
-    separator,
-    COMPLETE,
-    separator,
-    label('Start'),
-    ...planItems([task], config),
-    label('Due'),
-    ...dueMenuSpec(task),
-    separator,
-    ...rowRefileItems(task, config),
+    group('More actions', 'more-horizontal', more),
     separator,
     item('Cancel task', 'x', {type: 'cancel'}),
   ]
 }
 
 export type SectionMenuConfig = {
-  /** The one global select mode's current state — either header toggles it. */
+  /** The one global select mode's current state — any selectable header toggles it. */
   selecting: boolean
-  /** Whether this section's rows can join the selection (To-do, Projects). */
+  /** Whether this section's rows can join the selection (Today, Inbox, Projects). */
   selectable: boolean
   /** The repair queue: Overdue & slipped. */
   repairable: boolean

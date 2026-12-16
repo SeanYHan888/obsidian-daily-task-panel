@@ -49,6 +49,7 @@
      anywhere over the section means the same thing. -->
 <section
   class="dtp-section"
+  data-section={key}
   class:dtp-drop-ready={droppable}
   class:dtp-drop-over={droppable && dragOver}
   role={droppable ? 'region' : undefined}

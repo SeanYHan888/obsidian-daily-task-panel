@@ -9,13 +9,13 @@ import type {PacingMode, ProjectGroup, ProjectMeta, SectionKey, Sections, Task} 
  */
 
 export type SectionAffordances = {
-  /** Rows can join the selection (To-do with its inbox tail, the Backlogs). */
+  /** Rows can join the selection (Today, Inbox, the Backlogs). */
   selectable: boolean
   /** The repair queue: Overdue & slipped carries Start all today. */
   repairable: boolean
   /** The Backlogs: New project, Organize by status, the fold pair. */
   organizable: boolean
-  /** A dropped row lands here: To-do stamps today, Upcoming asks for a date. */
+  /** A dropped row lands here: Today stamps today, Upcoming asks for a date. */
   droppable: boolean
 }
 
@@ -25,13 +25,13 @@ export type SectionAffordances = {
  * menu grammar and the Panel alike.
  */
 export const sectionAffordances = (key: SectionKey): SectionAffordances => ({
-  selectable: key === 'today' || key === 'projects',
+  selectable: key === 'today' || key === 'inbox' || key === 'projects',
   repairable: key === 'slipped',
   organizable: key === 'projects',
   droppable: key === 'today' || key === 'upcoming',
 })
 
-/** Every task a selection can span: To-do, its inbox tail, and the backlogs. */
+/** Every task a selection can span: Today, Inbox, and the backlogs. */
 export const selectionSpan = (sections: Sections | null): Task[] =>
   sections
     ? [
@@ -43,7 +43,7 @@ export const selectionSpan = (sections: Sections | null): Task[] =>
 
 /**
  * The selected tasks, one per location. A task dated today renders in both
- * To-do and its project group; deduping by location key is the invariant
+ * Today and its project group; deduping by location key is the invariant
  * that a bulk action never edits the same line twice.
  */
 export const selectionTasks = (

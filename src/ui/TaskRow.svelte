@@ -18,6 +18,7 @@
     selectedKeys = null,
     onToggleSelect = null,
     nested = false,
+    focus = false,
   }: {
     task: Task
     ctx: RowContext
@@ -27,6 +28,7 @@
     selectedKeys?: ReadonlySet<string> | null
     onToggleSelect?: ((task: Task) => void) | null
     nested?: boolean
+    focus?: boolean
   } = $props()
 
   // Core owns the read-only guard (machine-managed rows get check-off only,
@@ -94,6 +96,7 @@
       if (ev.button === 1 && !(selectable && onToggleSelect)) ctx.callbacks.act(subject, {type: 'open-note'}, ev)
     }}
   >
+    {#if focus}<span class="dtp-focus-label">Focus</span>{/if}
     <span class="dtp-desc">{task.description}</span>
     {#if showSource}
       <span class="dtp-source">{sourceLabel}</span>

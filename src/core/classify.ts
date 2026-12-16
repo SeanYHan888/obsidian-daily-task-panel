@@ -9,11 +9,7 @@ import type {ClassifyConfig, ProjectGroup, ProjectMeta, Sections, Task} from './
 export const inFolder = (filePath: string, folder: string): boolean =>
   filePath.startsWith(folder.replace(/\/$/, '') + '/')
 
-/**
- * An inbox capture: undated, in a daily note, under the inbox heading —
- * rendered at the tail of the To-do section. Shared with dropIntent, which
- * must treat a capture's drop on To-do as inert (it already lives there).
- */
+/** Undated captures stay separate from scheduled and due tasks. */
 export const isInboxCapture = (
   task: {filePath: string; scheduled: string | null; due: string | null; heading: string | null},
   config: {dailyNotesFolder: string; inboxHeading: string},
@@ -65,7 +61,7 @@ export const classifySections = (
 
   const today = visible.filter(isToday)
 
-  // Undated synced reminders also belong in To-do. They keep their managed
+  // Undated synced reminders also belong in Inbox. They keep their managed
   // source and check-off-only affordances; daily capture rules stay separate.
   const inbox = visible
     .filter(t => isInboxCapture(t, config) || (

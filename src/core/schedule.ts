@@ -20,7 +20,7 @@ const dueDateOf = (line: string): string | null =>
  * auto-edited, and a plan set before it stands beside it.
  *
  * A plan that lands on the deadline itself is not written (#18): the 📅 date
- * already puts the task in To-do that day, so a matching ⏳ would only show
+ * already puts the task in Today that day, so a matching ⏳ would only show
  * the same date twice. Any ⏳ the line held is withdrawn instead.
  *
  * A deadline already behind `today` is spent. Re-dating such a task moves

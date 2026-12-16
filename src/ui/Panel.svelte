@@ -3,6 +3,7 @@
 
   import Section from './Section.svelte'
   import TaskRow from './TaskRow.svelte'
+  import TodayList from './TodayList.svelte'
   import {stillInside} from './dnd'
   import {icon} from './icon'
   import {dropIntent} from '../core/drop'
@@ -32,6 +33,7 @@
     sections: null,
     setup: [],
     today: '',
+    dailyPath: '',
     wipLimit: 3,
     collapsed: {},
     collapsedProjects: {},
@@ -83,7 +85,7 @@
 
   const selectedTasks = $derived(selectionTasks(data.sections, selectedKeys))
 
-  /** One select mode for the whole panel — either header's menu drives it. */
+  /** One select mode for the whole panel — any selectable header drives it. */
   const toggleSelecting = () => {
     selecting = !selecting
     if (!selecting) selectedKeys = new Set()
@@ -151,10 +153,10 @@
 
   // Empty states teach (#6): each says what would appear and how to get it
   // there, in the glossary's vocabulary — never four identical silences.
-  const todoEmpty = $derived(
+  const inboxEmpty = $derived(
     data.setup.includes('daily-notes-unconfigured')
-      ? 'Nothing to do yet. Turn on the core Daily Notes plugin to capture straight into To-do, or schedule any task for today.'
-      : "Nothing to do — capture in today's note or pull from a project",
+      ? 'Configure Daily Notes to capture tasks here.'
+      : `No captures. Add an undated task under “${data.layout.inboxHeading}” in a daily note.`,
   )
   const projectsEmpty = $derived(
     data.setup.includes('projects-folder-missing')
@@ -174,32 +176,42 @@
     </div>
   {:else if data.sections}
     <Section
-      title="To-do"
+      title="Today"
       key="today"
-      count={counts.today + counts.inbox}
+      count={counts.today}
       collapsed={data.collapsed.today ?? false}
-      emptyText={todoEmpty}
+      emptyText="Nothing planned for today. Schedule a task from Inbox or Projects."
       onMenu={ev => callbacks.menu({kind: 'section', key: 'today', selecting}, ev)}
       onCollapse={foldSection}
       dragActive={dropValid({kind: 'section', key: 'today'})}
       onDropTask={dropHandler('today')}
     >
-      {#each data.sections.today as task (locationKey(task.filePath, task.line))}
-        <TaskRow
-          {task}
-          {ctx}
-          selectMode={selecting}
-          {selectedKeys}
-          onToggleSelect={selectToggle('today')}
-        />
-      {/each}
+      <TodayList
+        tasks={data.sections.today}
+        dailyPath={data.dailyPath}
+        {ctx}
+        {selecting}
+        {selectedKeys}
+        onToggleSelect={selectToggle('today')}
+      />
+    </Section>
+
+    <Section
+      title="Inbox"
+      key="inbox"
+      count={counts.inbox}
+      collapsed={data.collapsed.inbox ?? true}
+      emptyText={inboxEmpty}
+      onMenu={ev => callbacks.menu({kind: 'section', key: 'inbox', selecting}, ev)}
+      onCollapse={foldSection}
+    >
       {#each data.sections.inbox as task (locationKey(task.filePath, task.line))}
         <TaskRow
           {task}
           {ctx}
           selectMode={selecting}
           {selectedKeys}
-          onToggleSelect={selectToggle('today')}
+          onToggleSelect={selectToggle('inbox')}
         />
       {/each}
     </Section>

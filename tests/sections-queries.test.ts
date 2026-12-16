@@ -48,7 +48,15 @@ const project = (overrides: Partial<ProjectMeta> = {}): ProjectMeta => ({
   ...overrides,
 })
 
-test('a selection spans To-do, its inbox tail, and the backlogs — not slipped or upcoming', () => {
+test('a capture counts once, then moves from Inbox to Today when scheduled', () => {
+  const capture = task({heading: 'Inbox'})
+  const due = task({due: CONFIG.today, heading: 'Inbox'})
+  const count = (t: Task) => sectionCounts(classifySections([t, due], [], CONFIG))
+  assert.deepInclude(count(capture), {today: 1, inbox: 1})
+  assert.deepInclude(count({...capture, scheduled: CONFIG.today}), {today: 2, inbox: 0})
+})
+
+test('a selection spans Today, Inbox, and the backlogs — not slipped or upcoming', () => {
   const sections = classifySections(
     [
       task({description: 'today', scheduled: '2026-08-21'}),
@@ -76,7 +84,7 @@ test('a task dated today renders twice but a selection edits its line once', () 
     scheduled: '2026-08-21',
   })
   const sections = classifySections([dual], [project()], CONFIG)
-  // The same line appears in both To-do and its project group…
+  // The same line appears in both Today and its project group…
   assert.lengthOf(selectionSpan(sections), 2)
   // …but selecting it yields one task.
   const key = locationKey(dual.filePath, dual.line)
