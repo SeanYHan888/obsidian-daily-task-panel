@@ -45,6 +45,15 @@
   /** This row, as the subject its buttons act on. */
   const subject: Subject = $derived({kind: 'tasks', tasks: [task]})
   const rowDraggable = $derived(aff.draggable)
+  /**
+   * For the row's small buttons: a press that wanders must stay a click, never
+   * lift the row. The button needs `draggable` itself — otherwise dragstart
+   * targets the row and never reaches this handler.
+   */
+  const refuseDrag = (ev: DragEvent) => {
+    ev.preventDefault()
+    ev.stopPropagation()
+  }
   const selected = $derived(
     selectedKeys?.has(locationKey(task.filePath, task.line)) ?? false,
   )
@@ -85,7 +94,9 @@
     <button
       class="dtp-check"
       aria-label="Complete task"
+      draggable={rowDraggable}
       onclick={() => ctx.callbacks.act(subject, {type: 'complete'})}
+      ondragstart={refuseDrag}
     ></button>
   {/if}
   <button
@@ -113,6 +124,8 @@
         class:dtp-chip-due={chip.field === 'due'}
         class:dtp-chip-past={chip.past}
         aria-label={chip.field === 'due' ? 'Edit due date' : 'Edit start'}
+        draggable={rowDraggable}
+        ondragstart={refuseDrag}
         onclick={ev =>
           chip.field === 'due'
             ? ctx.callbacks.menu({kind: 'due', task}, ev)
@@ -130,15 +143,12 @@
       </span>
     {/if}
   {:else if canSchedule}
-    <!-- A press that wanders must stay a click, never lift the row. -->
     <button
       class="dtp-add-date"
       aria-label="Set start"
+      draggable={rowDraggable}
       onclick={ev => ctx.callbacks.menu({kind: 'start', tasks: [task]}, ev)}
-      ondragstart={ev => {
-        ev.preventDefault()
-        ev.stopPropagation()
-      }}
+      ondragstart={refuseDrag}
       use:icon={'calendar-plus'}
     ></button>
   {/if}
