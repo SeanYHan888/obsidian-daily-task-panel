@@ -160,11 +160,12 @@
 }
 
 .dtp-panel .dtp-check {
+  position: relative;
   flex-shrink: 0;
   display: inline-block;
-  min-width: 15px;
-  width: 15px;
-  height: 15px;
+  min-width: 18px;
+  width: 18px;
+  height: 18px;
   padding: 0;
   border: 2px solid var(--text-muted);
   border-radius: 50%;
@@ -177,6 +178,24 @@
 .dtp-panel .dtp-check:hover {
   border-color: var(--text-accent);
   background: var(--text-accent);
+}
+
+/* The circle's hit area: an invisible overlay reaching the text on the right
+   and the grip on the left. Offsets count from inside the 2px border. It
+   grows into the card's own padding, but not down over a row's actions or
+   subtasks. */
+.dtp-panel .dtp-check::before {
+  content: '';
+  position: absolute;
+  inset: -6px -10px;
+}
+
+.dtp-panel .dtp-item:not(.dtp-item-nested) > .dtp-row > .dtp-check::before {
+  top: -12px;
+}
+
+.dtp-panel .dtp-item:not(.dtp-item-nested) > .dtp-row:last-child > .dtp-check::before {
+  bottom: -12px;
 }
 
 .dtp-panel .dtp-text {
@@ -428,7 +447,7 @@
 .dtp-actions {
   display: flex;
   gap: 4px;
-  padding: 4px 0 2px 23px;
+  padding: 4px 0 2px 26px;
 }
 
 .dtp-panel .dtp-action {
@@ -503,9 +522,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 15px;
-  width: 15px;
-  height: 15px;
+  min-width: 18px;
+  width: 18px;
+  height: 18px;
   padding: 0;
   border: 2px solid var(--text-muted);
   border-radius: 4px;
@@ -758,7 +777,7 @@
 }
 
 .dtp-today-entry.dtp-orderable {
-  --dtp-grip-space: 21px;
+  --dtp-grip-space: 26px;
 }
 
 .dtp-today-entry > .dtp-item {
@@ -817,7 +836,8 @@
   position: absolute;
   top: 0;
   left: 3px;
-  width: calc(var(--dtp-grip-space) + 6px);
+  /* Stops short of the circle's hit area, so the two never share an edge. */
+  width: calc(var(--dtp-grip-space) - 4px);
   height: 100%;
   display: grid;
   place-items: center;
@@ -827,6 +847,10 @@
   user-select: none;
   color: var(--text-faint);
   --icon-size: 16px;
+}
+
+.is-mobile .dtp-grip {
+  width: calc(var(--dtp-grip-space) + 6px);
 }
 
 .dtp-grip:hover, .dtp-grip:focus-visible {

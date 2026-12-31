@@ -82,10 +82,18 @@
       onclick={() => onToggleSelect(task)}
     >{#if selected}<span class="dtp-select-mark" aria-hidden="true" use:icon={'check'}></span>{/if}</button>
   {:else}
+    <!-- A press that wanders must complete the task, not lift the row. The
+         circle is draggable itself so dragstart targets it, not the row —
+         only then can it be refused here. -->
     <button
       class="dtp-check"
       aria-label="Complete task"
+      draggable={rowDraggable}
       onclick={() => ctx.callbacks.act(subject, {type: 'complete'})}
+      ondragstart={ev => {
+        ev.preventDefault()
+        ev.stopPropagation()
+      }}
     ></button>
   {/if}
   <button
