@@ -124,6 +124,8 @@
         class:dtp-chip-due={chip.field === 'due'}
         class:dtp-chip-past={chip.past}
         aria-label={chip.field === 'due' ? 'Edit due date' : 'Edit start'}
+        draggable={rowDraggable}
+        ondragstart={refuseDrag}
         onclick={ev =>
           chip.field === 'due'
             ? ctx.callbacks.menu({kind: 'due', task}, ev)
