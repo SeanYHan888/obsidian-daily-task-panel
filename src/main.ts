@@ -48,6 +48,11 @@ export default class DailyTaskPanelPlugin extends Plugin {
       this.todayOrder = null
     }
 
+    // Enabled mid-session over a panel that is still open: registerView makes
+    // Obsidian rebuild that leaf, and until it is done getLeavesOfType misses
+    // it. Look before registering, or a second panel opens beside the first.
+    const {workspace} = this.app
+    const restoring = workspace.layoutReady && workspace.getLeavesOfType(VIEW_TYPE).length > 0
     this.registerView(VIEW_TYPE, leaf => new PanelView(leaf, this))
     this.addSettingTab(new PanelSettingTab(this.app, this))
     this.addRibbonIcon('list-checks', 'Open daily task panel', () => void this.activateView())
@@ -62,7 +67,9 @@ export default class DailyTaskPanelPlugin extends Plugin {
       callback: () => void this.undo(),
     })
 
-    this.app.workspace.onLayoutReady(() => void this.activateView(false))
+    workspace.onLayoutReady(() => {
+      if (!restoring) void this.activateView(false)
+    })
   }
 
   /**
